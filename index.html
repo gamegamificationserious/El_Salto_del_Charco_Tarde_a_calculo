@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>El Salto del Charco: Desafío de Cálculo Multivariable</title>
+  <!-- PeerJS para modo multijugador P2P sin servidor (el modo solitario funciona 100% sin conexión) -->
+  <script defer src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #06202b;
+      --pond-top: #0e7490;
+      --pond-bot: #064e3b;
+      --panel: #0b2533;
+      --card: #103244;
+      --border: rgba(148, 210, 189, 0.25);
+      --text: #f0fdf4;
+      --muted: #99d5c9;
+      --accent: #4ade80;
+      --gold: #facc15;
+      --danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at top, #0f3b4c 0%, #04151f 80%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 620px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+    }
+    .screen.active { display: flex; }
+
+    /* ==================== HEADER / HERO ==================== */
+    .hero {
+      background: linear-gradient(135deg, #059669 0%, #0d9488 55%, #0284c7 100%);
+      padding: 20px 18px 18px;
+      text-align: center;
+      position: relative;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .sound-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      background: rgba(6, 32, 43, 0.45);
+      color: #fff;
+      font-size: 1.05rem;
+      cursor: pointer;
+    }
+
+    .pill-top {
+      display: inline-block;
+      background: var(--gold);
+      color: #052e16;
+      font-weight: 900;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .hero h1 {
+      margin: 0;
+      font-size: 1.8rem;
+      font-weight: 900;
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .hero p {
+      margin: 7px auto 0;
+      max-width: 480px;
+      font-size: 0.86rem;
+      line-height: 1.42;
+      color: #dcfce7;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #061b24;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 12px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: rgba(74, 222, 128, 0.08);
+    }
+
+    .menu-body {
+      padding: 16px 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #86efac;
+      margin-bottom: 6px;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: #061b24;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      outline: none;
+      user-select: text;
+    }
+    .text-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.2);
+    }
+
+    .frog-colors {
+      display: grid;
+      grid-template-columns: 58px repeat(4, 1fr);
+      gap: 8px;
+      align-items: center;
+    }
+
+    .frog-preview {
+      width: 58px;
+      height: 50px;
+      border-radius: 12px;
+      background: #061b24;
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .swatch-btn {
+      height: 44px;
+      border-radius: 12px;
+      border: 2.5px solid transparent;
+      cursor: pointer;
+      transition: transform 0.14s, border-color 0.14s;
+    }
+    .swatch-btn.selected {
+      border-color: #fff;
+      transform: scale(1.04);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.35);
+    }
+
+    /* Mode Cards */
+    .mode-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #14532d;
+      transition: transform 0.08s;
+    }
+    .btn-primary:active { transform: translateY(2px); box-shadow: 0 3px 0 #14532d; }
+
+    .mp-box {
+      background: rgba(6, 27, 36, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .mp-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-sec {
+      padding: 11px 10px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      background: rgba(14, 116, 144, 0.35);
+      color: #e0f2fe;
+      font-weight: 800;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+    .btn-sec:hover { background: rgba(14, 116, 144, 0.55); }
+
+    .join-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+
+    .mp-status {
+      font-size: 0.82rem;
+      color: #fde68a;
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: none;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .mp-status.show { display: block; }
+
+    .topics-box {
+      background: rgba(16, 50, 68, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: #ccfbf1;
+    }
+
+    /* ==================== GAME SCREEN ==================== */
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      background: #061b24;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+    .hud-player {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 800;
+      font-size: 0.88rem;
+    }
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid #fff;
+      display: inline-block;
+    }
+    .hud-center {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .timer-badge {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #0b2533;
+      border: 1.5px solid var(--gold);
+      color: #fef08a;
+      font-family: "Courier New", monospace;
+      font-weight: 900;
+      font-size: 0.94rem;
+    }
+    .timer-badge.flash {
+      background: #991b1b;
+      border-color: #fca5a5;
+      color: #fff;
+    }
+    .score-badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(74, 222, 128, 0.16);
+      border: 1px solid rgba(74, 222, 128, 0.4);
+      color: #bbf7d0;
+      font-weight: 800;
+      font-size: 0.82rem;
+    }
+
+    /* Rival progress bar (Multiplayer) */
+    .rival-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      background: rgba(14, 116, 144, 0.35);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+    .rival-bar.show { display: flex; }
+
+    /* Pond SVG Scene */
+    .pond-stage {
+      position: relative;
+      height: 215px;
+      background: linear-gradient(180deg, #0284c7 0%, #0e7490 35%, #065f46 100%);
+      overflow: hidden;
+      border-bottom: 2px solid rgba(148, 210, 189, 0.28);
+    }
+
+    .pond-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .frog-actor {
+      position: absolute;
+      width: 58px;
+      height: 52px;
+      left: 7%;
+      top: 56%;
+      transform: translate(-50%, -50%);
+      transition: left 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 6;
+      pointer-events: none;
+      filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.45));
+    }
+    .frog-actor.hopping {
+      animation: hopArc 0.6s ease-in-out;
+    }
+    .frog-actor.splashing {
+      animation: splashShake 0.5s ease-in-out;
+    }
+    @keyframes hopArc {
+      0% { transform: translate(-50%, -50%) scale(1); }
+      45% { transform: translate(-50%, -105%) scale(1.18) rotate(-6deg); }
+      100% { transform: translate(-50%, -50%) scale(1); }
+    }
+    @keyframes splashShake {
+      0%, 100% { transform: translate(-50%, -50%) scale(1); }
+      25% { transform: translate(-50%, -30%) scale(0.86) rotate(-14deg); }
+      75% { transform: translate(-50%, -35%) scale(0.9) rotate(14deg); }
+    }
+
+    .splash-ring {
+      position: absolute;
+      width: 64px;
+      height: 28px;
+      border: 3px solid #bae6fd;
+      border-radius: 50%;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 5;
+      transform: translate(-50%, -50%);
+    }
+    .splash-ring.animate {
+      animation: rippleOut 0.65s ease-out;
+    }
+    @keyframes rippleOut {
+      0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.4); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(2.1); }
+    }
+
+    /* Lockout overlay */
+    .lock-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 21, 31, 0.92);
+      backdrop-filter: blur(4px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .lock-overlay.active { display: flex; }
+    .lock-num {
+      font-size: 2.8rem;
+      font-weight: 900;
+      color: var(--danger);
+      font-family: "Courier New", monospace;
+      margin: 4px 0;
+    }
+
+    /* ==================== MATH QUESTION CARD ==================== */
+    .q-area {
+      padding: 14px 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    .q-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tag {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .tag-lvl { background: #0284c7; color: #fff; }
+    .tag-topic { background: #134e4a; color: #99f6e4; border: 1px solid rgba(45, 212, 191, 0.4); }
+    .tag-fails { background: #061b24; color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.35); }
+    .tag-fails.warn { color: #fbbf24; border-color: #fbbf24; background: rgba(245, 158, 11, 0.16); }
+
+    .q-card {
+      background: #061b24;
+      border: 1.5px solid rgba(94, 234, 212, 0.35);
+      border-radius: 16px;
+      padding: 15px 14px;
+      text-align: center;
+    }
+
+    .q-prompt {
+      font-size: 0.9rem;
+      color: #ccfbf1;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    /* Pure CSS crisp math typography */
+    .math-display {
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-size: 1.35rem;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      line-height: 1.3;
+    }
+    .lim-op {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.05;
+      margin-right: 4px;
+    }
+    .lim-op .lim-word { font-size: 1.15rem; font-weight: 700; }
+    .lim-op .lim-sub { font-size: 0.72rem; color: #7dd3fc; font-family: "Segoe UI", sans-serif; font-weight: 700; }
+
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+    }
+    .frac .num {
+      border-bottom: 1.8px solid #f8fafc;
+      padding: 0 5px 2px;
+    }
+    .frac .den {
+      padding: 2px 5px 0;
+    }
+    .rad {
+      display: inline-flex;
+      align-items: center;
+    }
+    .rad-body {
+      border-top: 1.6px solid #f8fafc;
+      padding: 0 3px;
+      margin-left: 1px;
+    }
+
+    /* 3 Lily-pad option buttons */
+    .pads-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .pad-btn {
+      position: relative;
+      background: radial-gradient(circle at 35% 30%, #22c55e, #15803d 75%, #14532d 100%);
+      border: 2.5px solid #86efac;
+      border-radius: 26px 26px 22px 22px;
+      padding: 16px 8px;
+      color: #ffffff;
+      font-size: 1.05rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #052e16, 0 8px 16px rgba(0, 0, 0, 0.35);
+      transition: transform 0.14s, filter 0.15s;
+      min-height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .pad-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      filter: brightness(1.1);
+    }
+    .pad-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 3px 0 #052e16;
+    }
+    .pad-btn:disabled { cursor: not-allowed; opacity: 0.72; }
+    .pad-btn.correct {
+      background: linear-gradient(135deg, #16a34a, #0d9488);
+      border-color: #fde047;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.65);
+    }
+    .pad-btn.wrong {
+      background: linear-gradient(135deg, #dc2626, #991b1b);
+      border-color: #fca5a5;
+      box-shadow: 0 4px 0 #450a0a;
+    }
+
+    .feedback {
+      min-height: 62px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 0.86rem;
+      line-height: 1.42;
+      background: rgba(6, 27, 36, 0.65);
+      border: 1px dashed var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .feedback.ok {
+      background: rgba(22, 163, 74, 0.2);
+      border: 1px solid #4ade80;
+      color: #dcfce7;
+    }
+    .feedback.warn {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid #fbbf24;
+      color: #fef3c7;
+    }
+    .feedback.err {
+      background: rgba(220, 38, 38, 0.2);
+      border: 1px solid #f87171;
+      color: #fee2e2;
+    }
+
+    .next-btn {
+      display: none;
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .next-btn.show { display: block; }
+
+    /* Records & Victory */
+    .records-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rec-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(16, 50, 68, 0.8);
+      border: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .rec-row.me {
+      border-color: var(--accent);
+      background: rgba(74, 222, 128, 0.14);
+    }
+
+    .victory-box {
+      margin: 18px;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #061b24;
+      border: 1px solid rgba(74, 222, 128, 0.4);
+    }
+    .victory-head {
+      background: linear-gradient(135deg, #16a34a, #0284c7);
+      padding: 20px 16px;
+      text-align: center;
+    }
+    .victory-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 14px;
+    }
+    .v-box {
+      background: #0b2533;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+    .v-lbl { font-size: 0.66rem; color: var(--muted); font-weight: 800; }
+    .v-val { font-size: 1.15rem; font-weight: 900; margin-top: 4px; font-family: "Courier New", monospace; }
+
+    @media (max-width: 480px) {
+      .pads-grid { grid-template-columns: 1fr; }
+      .pad-btn { min-height: 54px; padding: 12px; }
+      .math-display { font-size: 1.15rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- ==================== MENU SCREEN ==================== -->
+    <section id="menuScreen" class="screen active">
+      <div class="hero">
+        <button class="sound-btn" id="soundMenu">🔊</button>
+        <div class="pill-top">CÁLCULO MULTIVARIABLE · LÍMITES Y DERIVADAS PARCIALES</div>
+        <h1>🐸 El Salto del Charco</h1>
+        <p>Ayuda a tu rana a cruzar los 10 nenúfares del charco resolviendo límites en dos variables, trayectorias y pendientes con derivadas parciales.</p>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tabPlay">🎮 Modos de Juego</button>
+        <button class="tab-btn" id="tabScores">🏆 Top 10 Récords</button>
+      </div>
+
+      <div class="menu-body" id="panelPlay">
+        <div>
+          <div class="label-row"><span>TU NOMBRE</span></div>
+          <input id="playerName" class="text-input" type="text" maxlength="20" placeholder="Ej: Juan, Laura, Sofía..." />
+        </div>
+
+        <div>
+          <div class="label-row">
+            <span>COLOR DE TU RANA</span>
+            <span id="frogColorName" style="color:#fff;">Verde Nenúfar</span>
+          </div>
+          <div class="frog-colors">
+            <div class="frog-preview" id="frogPreview"></div>
+            <button class="swatch-btn selected" data-color="#22c55e" data-name="Verde Nenúfar" style="background:linear-gradient(135deg,#4ade80,#15803d)"></button>
+            <button class="swatch-btn" data-color="#38bdf8" data-name="Azul Charco" style="background:linear-gradient(135deg,#7dd3fc,#0284c7)"></button>
+            <button class="swatch-btn" data-color="#f59e0b" data-name="Dorada Real" style="background:linear-gradient(135deg,#fde047,#d97706)"></button>
+            <button class="swatch-btn" data-color="#c084fc" data-name="Morada Mística" style="background:linear-gradient(135deg,#d8b4fe,#7e22ce)"></button>
+          </div>
+        </div>
+
+        <div class="mode-grid">
+          <button class="btn-primary" id="btnSolo">🐸 Jugar en Solitario (Práctica / Récord)</button>
+
+          <div class="mp-box">
+            <div class="label-row" style="margin-bottom:0;">
+              <span>🌐 MULTIJUGADOR EN VIVO (PEERJS WEBRTC)</span>
+              <span style="color:#99d5c9;">Código de 4 caracteres</span>
+            </div>
+            <div class="mp-row">
+              <button class="btn-sec" id="btnCreateRoom">✨ Crear Sala</button>
+              <button class="btn-sec" id="btnShowJoin">🔑 Unirse con Código</button>
+            </div>
+            <div class="join-row" id="joinBox" style="display:none;">
+              <input id="roomCodeInput" class="text-input" maxlength="4" placeholder="Código (Ej: A7K2)" style="text-transform:uppercase;letter-spacing:0.15em;text-align:center;" />
+              <button class="btn-sec" id="btnJoinConfirm" style="background:#0284c7;color:#fff;">Entrar</button>
+            </div>
+            <div class="mp-status" id="mpStatus"></div>
+          </div>
+        </div>
+
+        <div class="topics-box">
+          <strong>📚 Temas evaluados (10 retos verificados):</strong><br />
+          • Límites algebraicos y trigonométricos en dos variables (Niveles 1–5).<br />
+          • Límites que no existen por distintas trayectorias (Niveles 6–7).<br />
+          • Pendientes de superficies con derivadas parciales f<sub>x</sub> y f<sub>y</sub> (Niveles 8–10).<br />
+          • <strong>Regla anti-azar:</strong> +5s por fallo; 2 fallos seguidos activan bloqueo de 30s.
+        </div>
+      </div>
+
+      <div class="menu-body" id="panelScores" style="display:none;">
+        <div class="label-row">
+          <span>🏆 MEJORES TIEMPOS EN SOLITARIO</span>
+          <button id="btnClearRecs" style="background:none;border:none;color:#f87171;cursor:pointer;font-weight:800;font-size:0.74rem;">Limpiar</button>
+        </div>
+        <div class="records-list" id="menuRecords"></div>
+      </div>
+    </section>
+
+    <!-- ==================== GAMEPLAY SCREEN ==================== -->
+    <section id="gameScreen" class="screen">
+      <div class="hud">
+        <div class="hud-player">
+          <span class="dot" id="hudDot"></span>
+          <span id="hudPlayerName">Estudiante</span>
+        </div>
+        <div class="hud-center">
+          <span class="timer-badge" id="timerBadge">⏱️ 00:00.0</span>
+          <span class="score-badge">Pts: <span id="scoreVal">0</span></span>
+        </div>
+        <button class="sound-btn" id="soundGame" style="position:static;width:34px;height:34px;">🔊</button>
+      </div>
+
+      <div class="rival-bar" id="rivalBar">
+        <span id="rivalInfo">🐸 Rival conectado</span>
+        <span id="rivalProg">Nivel 1 / 10</span>
+      </div>
+
+      <div class="pond-stage" id="pondStage">
+        <svg class="pond-svg" id="pondSvg" viewBox="0 0 600 220" preserveAspectRatio="none">
+          <!-- Water reflections -->
+          <ellipse cx="140" cy="60" rx="70" ry="12" fill="rgba(255,255,255,0.08)" />
+          <ellipse cx="420" cy="175" rx="95" ry="14" fill="rgba(255,255,255,0.07)" />
+          <ellipse cx="300" cy="95" rx="60" ry="9" fill="rgba(255,255,255,0.06)" />
+
+          <!-- Reeds & shore -->
+          <path d="M0,0 L56,0 Q42,110 58,220 L0,220 Z" fill="#14532d" />
+          <path d="M545,0 L600,0 L600,220 L542,220 Q558,110 545,0 Z" fill="#14532d" />
+          <!-- Finish Crown on right shore -->
+          <text x="572" y="116" text-anchor="middle" font-size="30">👑</text>
+
+          <!-- Stepping lily pads group populated by JS -->
+          <g id="lilyPadsPath"></g>
+        </svg>
+
+        <div class="splash-ring" id="splashRing"></div>
+        <div class="frog-actor" id="frogActor"></div>
+
+        <div class="lock-overlay" id="lockOverlay">
+          <div style="font-size:2rem;">💦⏳</div>
+          <strong style="color:#fca5a5;">¡Caíste al agua dos veces seguidas!</strong>
+          <div class="lock-num" id="lockNum">30s</div>
+          <div id="lockHint" style="font-size:0.8rem;color:#fef3c7;max-width:440px;"></div>
+        </div>
+      </div>
+
+      <div class="q-area">
+        <div class="q-meta">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="tag tag-lvl" id="lvlTag">Nivel 1 / 10</span>
+            <span class="tag tag-topic" id="topicTag">Límite Algebraico</span>
+          </div>
+          <span class="tag tag-fails" id="failsTag">Fallos seguidos: 0/2</span>
+        </div>
+
+        <div class="q-card">
+          <div class="q-prompt" id="qPrompt"></div>
+          <div class="math-display" id="qMath"></div>
+        </div>
+
+        <div class="pads-grid" id="padsGrid"></div>
+
+        <div class="feedback" id="feedbackBox">
+          Selecciona el nenúfar con la respuesta correcta para saltar.
+        </div>
+
+        <button class="next-btn" id="nextBtn">Saltar al siguiente nivel ➔</button>
+      </div>
+    </section>
+
+    <!-- ==================== VICTORY SCREEN ==================== -->
+    <section id="victoryScreen" class="screen">
+      <div class="victory-box">
+        <div class="victory-head">
+          <div style="font-size:2.2rem;">🐸👑🎉</div>
+          <h2 style="margin:6px 0 4px;">¡Cruzaste el Charco!</h2>
+          <p id="vSub" style="margin:0;font-size:0.9rem;color:#ecfdf5;"></p>
+        </div>
+
+        <div class="victory-stats">
+          <div class="v-box">
+            <div class="v-lbl">TIEMPO FINAL</div>
+            <div class="v-val" id="vTime">00:00.0</div>
+          </div>
+          <div class="v-box">
+            <div class="v-lbl">PUNTOS</div>
+            <div class="v-val" id="vScore">0</div>
+          </div>
+          <div class="v-box">
+            <div class="v-lbl">FALLOS</div>
+            <div class="v-val" id="vFails">0</div>
+          </div>
+        </div>
+
+        <div style="padding:0 14px 16px;display:flex;flex-direction:column;gap:10px;">
+          <div class="label-row" style="margin:0;"><span>🏆 Tabla de Récords Top 10</span></div>
+          <div class="records-list" id="victoryRecords"></div>
+          <button class="btn-primary" id="btnReplay">🔄 Volver a Saltar</button>
+          <button class="btn-sec" id="btnBackMenu" style="padding:12px;">🏠 Menú Principal</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ==================== 10 VERIFIED MULTIVARIABLE CALCULUS EXERCISES ====================
+    const QUESTIONS = [
+      {
+        level: 1,
+        topic: "Límite Algebraico",
+        prompt: "Calcula el siguiente límite en dos variables (factoriza numerador):",
+        mathHtml: `<span class="lim-op"><span class="lim-word">lim</span><span class="lim-sub">(x,y)→(2,2)</span></span>
+                   <span class="frac"><span class="num">x<sup>2</sup> &minus; y<sup>2</sup></span><span class="den">x &minus; y</span></span>`,
+        options: ["4", "0", "No existe"],
+        correct: "4",
+        explanation: "Factorizando: (x² − y²)/(x − y) = (x − y)(x + y)/(x − y) = x + y. Al evaluar en (2, 2) se obtiene 2 + 2 = 4."
+      },
+      {
+        level: 2,
+        topic: "Límite Algebraico",
+        prompt: "Evalúa el límite racionalizando el denominador:",
+        mathHtml: `<span class="lim-op"><span class="lim-word">lim</span><span class="lim-sub">(x,y)→(0,0)</span></span>
+                   <span class="frac"><span class="num">x<sup>2</sup> + y<sup>2</sup></span><span class="den"><span class="rad">&radic;<span class="rad-body">x<sup>2</sup> + y<sup>2</sup> + 1</span></span> &minus; 1</span></span>`,
+        options: ["2", "1", "0"],
+        correct: "2",
+        explanation: "Multiplicando por el conjugado (√(x² + y² + 1) + 1), se simplifica a √(x² + y² + 1) + 1. En (0, 0) da √1 + 1 = 2."
+      },
+      {
+        level: 3,
+        topic: "Límite Algebraico",
+        prompt: "Simplifica la diferencia de cuadrados y calcula el límite:",
+        mathHtml: `<span class="lim-op"><span class="lim-word">lim</span><span class="lim-sub">(x,y)→(1,1)</span></span>
+                   <span class="frac"><span class="num">x<sup>4</sup> &minus; y<sup>4</sup></span><span class="den">x<sup>2</sup> &minus; y<sup>2</sup></span></span>`,
+        options: ["2", "4", "0"],
+        correct: "2",
+        explanation: "(x⁴ − y⁴)/(x² − y²) = (x² − y²)(x² + y²)/(x² − y²) = x² + y². Evaluando en (1, 1): 1² + 1² = 2."
+      },
+      {
+        level: 4,
+        topic: "Límite Trigonométrico",
+        prompt: "Usa el límite notable sen(u)/u → 1 cuando u → 0:",
+        mathHtml: `<span class="lim-op"><span class="lim-word">lim</span><span class="lim-sub">(x,y)→(0,0)</span></span>
+                   <span class="frac"><span class="num">sen(3(x<sup>2</sup> + y<sup>2</sup>))</span><span class="den">x<sup>2</sup> + y<sup>2</sup></span></span>`,
+        options: ["3", "1", "1/3"],
+        correct: "3",
+        explanation: "Sea u = 3(x² + y²) → 0. Reescribimos como 3 · [sen(u)/u] → 3 · 1 = 3."
+      },
+      {
+        level: 5,
+        topic: "Límite Trigonométrico",
+        prompt: "Calcula el límite trigonométrico haciendo u = x² + y²:",
+        mathHtml: `<span class="lim-op"><span class="lim-word">lim</span><span class="lim-sub">(x,y)→(0,0)</span></span>
+                   <span class="frac"><span class="num">1 &minus; cos(x<sup>2</sup> + y<sup>2</sup>)</span><span class="den">(x<sup>2</sup> + y<sup>2</sup>)<sup>2</sup></span></span>`,
+        options: ["1/2", "1", "0"],
+        correct: "1/2",
+        explanation: "Con u = x² + y² → 0, se aplica el límite fundamental lim_{u→0} (1 − cos u)/u² = 1/2."
+      },
+      {
+        level: 6,
+        topic: "Trayectorias (No Existe)",
+        prompt: "Analiza las trayectorias y = 0 y y = x para determinar el límite:",
+        mathHtml: `<span class="lim-op"><span class="lim-word">lim</span><span class="lim-sub">(x,y)→(0,0)</span></span>
+                   <span class="frac"><span class="num">2xy</span><span class="den">x<sup>2</sup> + y<sup>2</sup></span></span>`,
+        options: ["No existe", "0", "1"],
+        correct: "No existe",
+        explanation: "Por y = 0 el límite es 0; por y = x se obtiene 2x²/(2x²) = 1. Como 0 ≠ 1, el límite NO existe."
+      },
+      {
+        level: 7,
+        topic: "Trayectorias (No Existe)",
+        prompt: "Compara las rectas y = mx contra la parábola x = y²:",
+        mathHtml: `<span class="lim-op"><span class="lim-word">lim</span><span class="lim-sub">(x,y)→(0,0)</span></span>
+                   <span class="frac"><span class="num">xy<sup>2</sup></span><span class="den">x<sup>2</sup> + y<sup>4</sup></span></span>`,
+        options: ["No existe", "0", "1/2"],
+        correct: "No existe",
+        explanation: "A lo largo de y = mx el límite da 0, pero por x = y² da y⁴/(2y⁴) = 1/2. Al ser distintos, NO existe."
+      },
+      {
+        level: 8,
+        topic: "Derivada Parcial (Pendiente)",
+        prompt: "Halla la pendiente en dirección del eje x, es decir fₓ(2, 1):",
+        mathHtml: `<span>f(x, y) = 3x<sup>2</sup>y &minus; 4xy<sup>2</sup> + 5x &nbsp;&rarr;&nbsp; <span class="frac"><span class="num">&part;f</span><span class="den">&part;x</span></span>(2, 1)</span>`,
+        options: ["13", "9", "17"],
+        correct: "13",
+        explanation: "fₓ(x, y) = 6xy − 4y² + 5. Evaluando en (2, 1): 6(2)(1) − 4(1)² + 5 = 12 − 4 + 5 = 13."
+      },
+      {
+        level: 9,
+        topic: "Derivada Parcial (Pendiente)",
+        prompt: "Halla la pendiente en dirección del eje y, es decir fᵧ(1, 2):",
+        mathHtml: `<span>f(x, y) = x<sup>3</sup>y<sup>2</sup> &minus; 6y<sup>2</sup> + 2xy &nbsp;&rarr;&nbsp; <span class="frac"><span class="num">&part;f</span><span class="den">&part;y</span></span>(1, 2)</span>`,
+        options: ["-18", "-14", "18"],
+        correct: "-18",
+        explanation: "fᵧ(x, y) = 2x³y − 12y + 2x. Evaluando en (1, 2): 2(1)(2) − 12(2) + 2(1) = 4 − 24 + 2 = -18."
+      },
+      {
+        level: 10,
+        topic: "Derivada Parcial (Pendiente)",
+        prompt: "Reto final: calcula la pendiente fᵧ(0, π/2) de la superficie:",
+        mathHtml: `<span>f(x, y) = x<sup>2</sup>sen(y) + 4y&middot;cos(x) &nbsp;&rarr;&nbsp; <span class="frac"><span class="num">&part;f</span><span class="den">&part;y</span></span>(0, &pi;/2)</span>`,
+        options: ["4", "0", "2π"],
+        correct: "4",
+        explanation: "fᵧ(x, y) = x²cos(y) + 4cos(x). Evaluando en (0, π/2): 0²·cos(π/2) + 4·cos(0) = 0 + 4(1) = 4."
+      }
+    ];
+
+    const STORAGE_KEY = "salto_del_charco_records_v1";
+
+    // ==================== WEB AUDIO SYNTHESIZER ====================
+    let soundOn = true;
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+    function beep(freq, dur, type = "sine", vol = 0.12, delay = 0) {
+      if (!soundOn) return;
+      const ctx = getAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+      g.gain.setValueAtTime(vol, ctx.currentTime + delay);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + dur);
+    }
+    function sfxHop() { beep(340, 0.08, "triangle", 0.12, 0); beep(520, 0.12, "sine", 0.13, 0.07); beep(680, 0.14, "sine", 0.12, 0.14); }
+    function sfxSplash() { beep(190, 0.14, "sawtooth", 0.12, 0); beep(130, 0.22, "sawtooth", 0.11, 0.1); }
+    function sfxWin() { [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.2, "triangle", 0.14, i * 0.1)); }
+
+    // ==================== SVG FROG RENDERER ====================
+    function frogSVG(color) {
+      return `
+        <svg viewBox="0 0 80 70" width="100%" height="100%">
+          <!-- Back legs -->
+          <ellipse cx="18" cy="54" rx="13" ry="8" fill="${color}" stroke="#052e16" stroke-width="2.5"/>
+          <ellipse cx="62" cy="54" rx="13" ry="8" fill="${color}" stroke="#052e16" stroke-width="2.5"/>
+          <!-- Body -->
+          <ellipse cx="40" cy="44" rx="24" ry="18" fill="${color}" stroke="#052e16" stroke-width="2.5"/>
+          <!-- Belly -->
+          <ellipse cx="40" cy="49" rx="14" ry="10" fill="#dcfce7" opacity="0.85"/>
+          <!-- Eyes bumps -->
+          <circle cx="27" cy="22" r="10" fill="${color}" stroke="#052e16" stroke-width="2.5"/>
+          <circle cx="53" cy="22" r="10" fill="${color}" stroke="#052e16" stroke-width="2.5"/>
+          <circle cx="27" cy="22" r="6" fill="#ffffff"/>
+          <circle cx="53" cy="22" r="6" fill="#ffffff"/>
+          <circle cx="28.5" cy="21.5" r="3" fill="#0f172a"/>
+          <circle cx="54.5" cy="21.5" r="3" fill="#0f172a"/>
+          <!-- Smile -->
+          <path d="M29,37 Q40,45 51,37" stroke="#052e16" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+          <!-- Cheeks -->
+          <circle cx="23" cy="36" r="3" fill="#f472b6" opacity="0.65"/>
+          <circle cx="57" cy="36" r="3" fill="#f472b6" opacity="0.65"/>
+        </svg>`;
+    }
+
+    // ==================== STATE ====================
+    let playerName = "Estudiante";
+    let frogColor = "#22c55e";
+    let currentIdx = 0;
+    let score = 0;
+    let totalFails = 0;
+    let consecutiveFails = 0;
+    let elapsedMs = 0;
+    let timerInterval = null;
+    let lastTick = 0;
+    let isLocked = false;
+    let lockInterval = null;
+    let mpMode = false;
+    let peer = null;
+    let conn = null;
+    let rivalName = "Rival";
+    let rivalLevel = 0;
+
+    // Lily pad coordinates (10 pads across the pond + start shore + finish shore)
+    const PAD_COORDS = [
+      { x: 12, y: 66 }, { x: 20, y: 40 }, { x: 28, y: 68 }, { x: 36, y: 42 }, { x: 44, y: 68 },
+      { x: 52, y: 40 }, { x: 60, y: 68 }, { x: 68, y: 42 }, { x: 76, y: 66 }, { x: 84, y: 46 }
+    ];
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function fmtTime(ms) {
+      const s = ms / 1000;
+      const m = Math.floor(s / 60);
+      const sec = Math.floor(s % 60);
+      const d = Math.floor((ms % 1000) / 100);
+      return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}.${d}`;
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    function drawPondPath() {
+      const g = document.getElementById("lilyPadsPath");
+      let svg = "";
+      PAD_COORDS.forEach((pt, idx) => {
+        const cx = pt.x * 6;
+        const cy = pt.y * 2.2;
+        const reached = idx < currentIdx;
+        const active = idx === currentIdx;
+        const fill = reached ? "#22c55e" : active ? "#4ade80" : "#15803d";
+        const stroke = active ? "#facc15" : "#86efac";
+        const sw = active ? 3.5 : 2;
+        svg += `
+          <g>
+            <ellipse cx="${cx}" cy="${cy + 4}" rx="22" ry="12" fill="rgba(0,0,0,0.28)" />
+            <ellipse cx="${cx}" cy="${cy}" rx="21" ry="11.5" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />
+            <path d="M${cx},${cy} L${cx + 18},${cy - 5} L${cx + 18},${cy + 4} Z" fill="#0e7490" />
+            <text x="${cx - 3}" y="${cy + 4}" text-anchor="middle" font-size="11" font-weight="900" fill="#052e16">${idx + 1}</text>
+          </g>`;
+      });
+      g.innerHTML = svg;
+    }
+
+    function positionFrog(stepIdx, animateHop = false) {
+      const frog = document.getElementById("frogActor");
+      let leftPct = 5;
+      let topPct = 56;
+      if (stepIdx > 0 && stepIdx <= PAD_COORDS.length) {
+        leftPct = PAD_COORDS[stepIdx - 1].x;
+        topPct = PAD_COORDS[stepIdx - 1].y - 8;
+      } else if (stepIdx > PAD_COORDS.length) {
+        leftPct = 94;
+        topPct = 54;
+      }
+      if (animateHop) {
+        frog.classList.remove("hopping");
+        void frog.offsetWidth;
+        frog.classList.add("hopping");
+      }
+      frog.style.left = leftPct + "%";
+      frog.style.top = topPct + "%";
+    }
+
+    function triggerSplash() {
+      const frog = document.getElementById("frogActor");
+      const ring = document.getElementById("splashRing");
+      frog.classList.remove("splashing");
+      void frog.offsetWidth;
+      frog.classList.add("splashing");
+      ring.style.left = frog.style.left;
+      ring.style.top = `calc(${frog.style.top} + 16px)`;
+      ring.classList.remove("animate");
+      void ring.offsetWidth;
+      ring.classList.add("animate");
+    }
+
+    function updateFailsTag() {
+      const el = document.getElementById("failsTag");
+      if (consecutiveFails === 0) {
+        el.textContent = "Fallos seguidos: 0/2";
+        el.classList.remove("warn");
+      } else {
+        el.textContent = "Fallos seguidos: 1/2 ⚠️";
+        el.classList.add("warn");
+      }
+    }
+
+    function loadLevel() {
+      consecutiveFails = 0;
+      updateFailsTag();
+      drawPondPath();
+
+      const q = QUESTIONS[currentIdx];
+      document.getElementById("lvlTag").textContent = `Nivel ${q.level} / ${QUESTIONS.length}`;
+      document.getElementById("topicTag").textContent = q.topic;
+      document.getElementById("qPrompt").textContent = q.prompt;
+      document.getElementById("qMath").innerHTML = q.mathHtml;
+
+      const fb = document.getElementById("feedbackBox");
+      fb.className = "feedback";
+      fb.textContent = "Elige el nenúfar con la respuesta correcta para dar el salto.";
+      document.getElementById("nextBtn").classList.remove("show");
+
+      const grid = document.getElementById("padsGrid");
+      grid.innerHTML = "";
+      shuffle(q.options).forEach(opt => {
+        const btn = document.createElement("button");
+        btn.className = "pad-btn";
+        btn.textContent = opt;
+        btn.onclick = () => checkAnswer(btn, opt, q);
+        grid.appendChild(btn);
+      });
+    }
+
+    function checkAnswer(btn, selected, q) {
+      if (isLocked) return;
+      const allBtns = document.querySelectorAll(".pad-btn");
+      const fb = document.getElementById("feedbackBox");
+
+      if (selected === q.correct) {
+        sfxHop();
+        allBtns.forEach(b => b.disabled = true);
+        btn.classList.add("correct");
+        score += (consecutiveFails === 0) ? 100 : 50;
+        document.getElementById("scoreVal").textContent = score;
+        positionFrog(currentIdx + 1, true);
+
+        fb.className = "feedback ok";
+        fb.innerHTML = `<div><strong>¡Salto perfecto! 🐸✨</strong><br>${q.explanation}</div>`;
+
+        if (mpMode && conn && conn.open) {
+          conn.send({ type: "progress", level: currentIdx + 1, name: playerName });
+        }
+
+        const nextBtn = document.getElementById("nextBtn");
+        nextBtn.textContent = (currentIdx === QUESTIONS.length - 1) ? "¡Saltar a la orilla final! 👑" : "Siguiente nenúfar ➔";
+        nextBtn.classList.add("show");
+      } else {
+        sfxSplash();
+        triggerSplash();
+        btn.classList.add("wrong");
+        btn.disabled = true;
+
+        totalFails++;
+        consecutiveFails++;
+        elapsedMs += 5000;
+        updateFailsTag();
+
+        const tb = document.getElementById("timerBadge");
+        tb.classList.add("flash");
+        setTimeout(() => tb.classList.remove("flash"), 800);
+
+        if (consecutiveFails === 1) {
+          fb.className = "feedback warn";
+          fb.innerHTML = `<div><strong>¡Plaf! Caíste al charco (+5s) 💦</strong><br>Si fallas otra vez en este nivel tendrás un <b>bloqueo de 30 segundos</b>.</div>`;
+        } else {
+          fb.className = "feedback err";
+          fb.innerHTML = `<div><strong>¡Doble chapuzón! ⏳</strong> Bloqueo de 30 segundos activado.</div>`;
+          triggerLockout(q);
+        }
+      }
+    }
+
+    function triggerLockout(q) {
+      isLocked = true;
+      document.querySelectorAll(".pad-btn").forEach(b => b.disabled = true);
+      const ov = document.getElementById("lockOverlay");
+      const num = document.getElementById("lockNum");
+      document.getElementById("lockHint").textContent = `Pista de estudio: ${q.explanation}`;
+      let rem = 30;
+      num.textContent = `${rem}s`;
+      ov.classList.add("active");
+
+      clearInterval(lockInterval);
+      lockInterval = setInterval(() => {
+        rem--;
+        num.textContent = `${rem}s`;
+        if (rem <= 0) {
+          clearInterval(lockInterval);
+          ov.classList.remove("active");
+          isLocked = false;
+          loadLevel();
+        }
+      }, 1000);
+    }
+
+    function nextLevel() {
+      currentIdx++;
+      if (currentIdx >= QUESTIONS.length) {
+        finishGame();
+      } else {
+        loadLevel();
+      }
+    }
+
+    function startGame(isMultiplayer = false) {
+      mpMode = isMultiplayer;
+      playerName = (document.getElementById("playerName").value.trim() || "Estudiante").slice(0, 20);
+      document.getElementById("hudPlayerName").textContent = playerName;
+      document.getElementById("hudDot").style.background = frogColor;
+      document.getElementById("frogActor").innerHTML = frogSVG(frogColor);
+      document.getElementById("rivalBar").classList.toggle("show", mpMode);
+
+      currentIdx = 0;
+      score = 0;
+      totalFails = 0;
+      consecutiveFails = 0;
+      elapsedMs = 0;
+      isLocked = false;
+      clearInterval(lockInterval);
+      document.getElementById("lockOverlay").classList.remove("active");
+      document.getElementById("scoreVal").textContent = "0";
+
+      showScreen("gameScreen");
+      positionFrog(0, false);
+      loadLevel();
+
+      lastTick = performance.now();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        const now = performance.now();
+        elapsedMs += (now - lastTick);
+        lastTick = now;
+        document.getElementById("timerBadge").textContent = `⏱️ ${fmtTime(elapsedMs)}`;
+      }, 100);
+    }
+
+    // ==================== RECORDS ====================
+    function getRecords() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; }
+    }
+    function saveRecord(rec) {
+      const list = getRecords();
+      list.push(rec);
+      list.sort((a, b) => a.timeMs - b.timeMs);
+      const top10 = list.slice(0, 10);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(top10));
+      return top10;
+    }
+    function renderRecords(el, highlightId = null) {
+      const list = getRecords();
+      if (!list.length) {
+        el.innerHTML = `<div style="text-align:center;color:#99d5c9;padding:16px;font-size:0.85rem;">Aún no hay récords. ¡Cruza el charco primero!</div>`;
+        return;
+      }
+      const medals = ["🥇", "🥈", "🥉"];
+      el.innerHTML = list.map((r, i) => `
+        <div class="rec-row ${r.id === highlightId ? "me" : ""}">
+          <div style="display:flex;align-items:center;gap:8px;font-weight:800;">
+            <span>${medals[i] || `#${i + 1}`}</span>
+            <span class="dot" style="background:${r.color};"></span>
+            <span>${r.name}</span>
+          </div>
+          <div style="display:flex;gap:10px;font-family:'Courier New',monospace;font-weight:900;">
+            <span style="color:#4ade80;">${r.score}pts</span>
+            <span style="color:#fef08a;">${fmtTime(r.timeMs)}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function finishGame() {
+      clearInterval(timerInterval);
+      positionFrog(QUESTIONS.length + 1, true);
+      sfxWin();
+
+      if (mpMode && conn && conn.open) {
+        conn.send({ type: "finished", timeMs: elapsedMs, name: playerName });
+      }
+
+      const rec = { id: Date.now(), name: playerName, color: frogColor, score, fails: totalFails, timeMs: elapsedMs };
+      saveRecord(rec);
+
+      document.getElementById("vSub").textContent = `¡Excelente, ${playerName}! Dominaste límites en dos variables y derivadas parciales.`;
+      document.getElementById("vTime").textContent = fmtTime(elapsedMs);
+      document.getElementById("vScore").textContent = String(score);
+      document.getElementById("vFails").textContent = String(totalFails);
+      renderRecords(document.getElementById("victoryRecords"), rec.id);
+      renderRecords(document.getElementById("menuRecords"));
+
+      setTimeout(() => showScreen("victoryScreen"), 650);
+    }
+
+    // ==================== MULTIPLAYER (PEERJS WEBRTC) ====================
+    function randomRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function setMpStatus(html) {
+      const box = document.getElementById("mpStatus");
+      box.innerHTML = html;
+      box.classList.add("show");
+    }
+
+    function wireConnection(connection) {
+      conn = connection;
+      conn.on("data", (data) => {
+        if (data.type === "start") {
+          rivalName = data.name || "Rival";
+          document.getElementById("rivalInfo").textContent = `🐸 Rival: ${rivalName}`;
+          document.getElementById("rivalProg").textContent = `Nivel 1 / ${QUESTIONS.length}`;
+          startGame(true);
+        } else if (data.type === "progress") {
+          rivalLevel = data.level;
+          document.getElementById("rivalProg").textContent = `Nivel ${Math.min(QUESTIONS.length, rivalLevel + 1)} / ${QUESTIONS.length}`;
+        } else if (data.type === "finished") {
+          document.getElementById("rivalProg").textContent = `👑 Meta (${fmtTime(data.timeMs)})`;
+        }
+      });
+    }
+
+    document.getElementById("btnCreateRoom").onclick = () => {
+      if (typeof Peer === "undefined") {
+        setMpStatus("⚠️ PeerJS requiere conexión a internet. Puedes usar el modo <b>Solitario</b> sin conexión.");
+        return;
+      }
+      const code = randomRoomCode();
+      const peerId = "salto-charco-" + code;
+      setMpStatus(`⏳ Creando sala <b>${code}</b>...`);
+      if (peer) peer.destroy();
+      peer = new Peer(peerId);
+      peer.on("open", () => {
+        setMpStatus(`✅ Sala lista. Comparte el código: <b style="font-size:1.2rem;letter-spacing:0.12em;">${code}</b><br>Esperando a tu compañero...`);
+      });
+      peer.on("connection", (c) => {
+        wireConnection(c);
+        c.on("open", () => {
+          const myName = document.getElementById("playerName").value.trim() || "Anfitrión";
+          c.send({ type: "start", name: myName });
+          startGame(true);
+        });
+      });
+      peer.on("error", () => {
+        setMpStatus("⚠️ No se pudo conectar al servidor WebRTC. Intenta de nuevo o juega en modo Solitario.");
+      });
+    };
+
+    document.getElementById("btnShowJoin").onclick = () => {
+      const jb = document.getElementById("joinBox");
+      jb.style.display = jb.style.display === "none" ? "grid" : "none";
+    };
+
+    document.getElementById("btnJoinConfirm").onclick = () => {
+      if (typeof Peer === "undefined") {
+        setMpStatus("⚠️ PeerJS requiere internet para multijugador.");
+        return;
+      }
+      const code = document.getElementById("roomCodeInput").value.trim().toUpperCase();
+      if (code.length !== 4) {
+        setMpStatus("Ingresa un código válido de 4 caracteres.");
+        return;
+      }
+      setMpStatus(`⏳ Conectando a la sala <b>${code}</b>...`);
+      if (peer) peer.destroy();
+      peer = new Peer();
+      peer.on("open", () => {
+        const c = peer.connect("salto-charco-" + code);
+        wireConnection(c);
+        c.on("open", () => {
+          const myName = document.getElementById("playerName").value.trim() || "Invitado";
+          c.send({ type: "start", name: myName });
+        });
+      });
+      peer.on("error", () => {
+        setMpStatus("❌ No se encontró la sala " + code + ". Verifica el código.");
+      });
+    };
+
+    // ==================== UI EVENTS ====================
+    document.getElementById("tabPlay").onclick = () => {
+      document.getElementById("tabPlay").classList.add("active");
+      document.getElementById("tabScores").classList.remove("active");
+      document.getElementById("panelPlay").style.display = "flex";
+      document.getElementById("panelScores").style.display = "none";
+    };
+    document.getElementById("tabScores").onclick = () => {
+      document.getElementById("tabScores").classList.add("active");
+      document.getElementById("tabPlay").classList.remove("active");
+      document.getElementById("panelPlay").style.display = "none";
+      document.getElementById("panelScores").style.display = "flex";
+      renderRecords(document.getElementById("menuRecords"));
+    };
+    document.getElementById("btnClearRecs").onclick = () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderRecords(document.getElementById("menuRecords"));
+    };
+
+    document.querySelectorAll(".swatch-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".swatch-btn").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        frogColor = btn.dataset.color;
+        document.getElementById("frogColorName").textContent = btn.dataset.name;
+        document.getElementById("frogPreview").innerHTML = frogSVG(frogColor);
+      };
+    });
+
+    function toggleSound() {
+      soundOn = !soundOn;
+      document.getElementById("soundMenu").textContent = soundOn ? "🔊" : "🔇";
+      document.getElementById("soundGame").textContent = soundOn ? "🔊" : "🔇";
+    }
+    document.getElementById("soundMenu").onclick = toggleSound;
+    document.getElementById("soundGame").onclick = toggleSound;
+
+    document.getElementById("btnSolo").onclick = () => startGame(false);
+    document.getElementById("nextBtn").onclick = nextLevel;
+    document.getElementById("btnReplay").onclick = () => startGame(false);
+    document.getElementById("btnBackMenu").onclick = () => {
+      clearInterval(timerInterval);
+      showScreen("menuScreen");
+      renderRecords(document.getElementById("menuRecords"));
+    };
+
+    // Init
+    document.getElementById("frogPreview").innerHTML = frogSVG(frogColor);
+    renderRecords(document.getElementById("menuRecords"));
+  </script>
+</body>
+</html>
